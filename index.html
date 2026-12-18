@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Summarize conversations and long text with AI.">
+    <title>Text Conversation Summarizer</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="page-shell">
+        <header class="topbar">
+            <a class="brand" href="#" aria-label="Briefly home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+                </span>
+                <span>TextSummarizer</span>
+            </a>
+        </header>
+
+        <main>
+            <section class="intro">
+                <div class="eyebrow">T5 summarization</div>
+                <h1>Turn long conversations into <em>clear insights.</em></h1>
+                <p>Paste a transcript, meeting, or message thread and get a concise summary in seconds.</p>
+            </section>
+
+            <section class="workspace" aria-label="Summarizer workspace">
+                <div class="input-panel">
+                    <div class="panel-heading">
+                        <div><span class="step">1</span><h2>Your text</h2></div>
+                        <button class="text-button" id="pasteButton" type="button">Paste text</button>
+                    </div>
+                    <form id="summarizeForm">
+                        <label class="sr-only" for="inputText">Text to summarize</label>
+                        <textarea id="inputText" maxlength="12000" placeholder="Paste your conversation or text here..." required></textarea>
+                        <div class="text-meta">
+                            <button class="text-button" id="clearButton" type="button">Clear</button>
+                            <span><strong id="charCount">0</strong> / 12,000 characters</span>
+                        </div>
+                        <button class="summarize-button" id="summarizeButton" type="submit" disabled>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="m18.5 16 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></svg>
+                            <span id="buttonText">Summarize text</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="output-panel">
+                    <div class="panel-heading">
+                        <div><span class="step">2</span><h2>Summary</h2></div>
+                        <div class="output-actions">
+                            <button class="icon-button" id="copyButton" type="button" title="Copy summary" aria-label="Copy summary" disabled>
+                                <svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
+                            </button>
+                            <button class="icon-button" id="downloadButton" type="button" title="Download summary" aria-label="Download summary" disabled>
+                                <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="summary-content" aria-live="polite">
+                        <div class="empty-state" id="emptyState">
+                            <div class="empty-icon">
+                                <svg viewBox="0 0 24 24"><path d="M7 3h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-5l-5 3v-3H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z"/><path d="M8 8h8M8 12h5"/></svg>
+                            </div>
+                            <h3>Your summary will appear here</h3>
+                            <p>Add text on the left and let AI find the key points.</p>
+                            <button id="exampleButton" type="button">Try an example</button>
+                        </div>
+                        <div class="result" id="result" hidden><p id="summaryText"></p></div>
+                        <div class="loading" id="loading" hidden><span></span><span></span><span></span></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="features" aria-label="Features">
+            </section>
+        </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        const input = document.getElementById("inputText");
+        const charCount = document.getElementById("charCount");
+        const form = document.getElementById("summarizeForm");
+        const button = document.getElementById("summarizeButton");
+        const buttonText = document.getElementById("buttonText");
+        const emptyState = document.getElementById("emptyState");
+        const result = document.getElementById("result");
+        const summaryText = document.getElementById("summaryText");
+        const loading = document.getElementById("loading");
+        const copyButton = document.getElementById("copyButton");
+        const downloadButton = document.getElementById("downloadButton");
+        const toast = document.getElementById("toast");
+        const exampleText = "Alex: Hi team, I wanted to review the new onboarding plan. We will begin the pilot on Monday with twenty users. Jamie: That is a good start. Can we add a short survey after the first week? Alex: Yes, and I can ask customer support to share the top three issues every Friday. Jamie: Great. We should also schedule a review meeting on the 28th to decide whether to expand the pilot. Alex: I will send the calendar invite and share the project brief before Monday.";
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add("visible");
+            setTimeout(() => toast.classList.remove("visible"), 2400);
+        }
+
+        input.addEventListener("input", () => {
+            charCount.textContent = input.value.length.toLocaleString();
+            button.disabled = input.value.trim().length === 0;
+        });
+
+        document.getElementById("clearButton").addEventListener("click", () => {
+            input.value = "";
+            charCount.textContent = "0";
+            button.disabled = true;
+            emptyState.hidden = false;
+            emptyState.querySelector("h3").textContent = "Your summary will appear here";
+            emptyState.querySelector("p").textContent = "Add text on the left and let AI find the key points.";
+            result.hidden = true;
+            copyButton.disabled = true;
+            downloadButton.disabled = true;
+            input.focus();
+        });
+
+        document.getElementById("pasteButton").addEventListener("click", async () => {
+            try {
+                input.value = await navigator.clipboard.readText();
+                input.dispatchEvent(new Event("input"));
+                input.focus();
+            } catch {
+                input.focus();
+                showToast("Paste using Ctrl+V");
+            }
+        });
+
+        document.getElementById("exampleButton").addEventListener("click", () => {
+            input.value = exampleText;
+            input.dispatchEvent(new Event("input"));
+            input.focus();
+        });
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const text = input.value.trim();
+            if (!text) return;
+            button.disabled = true;
+            buttonText.textContent = "Summarizing...";
+            emptyState.hidden = true;
+            result.hidden = true;
+            loading.hidden = false;
+
+            try {
+                const response = await fetch("/summarize/", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        dialogue: text
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(
+                        typeof data.detail === "string"? data.detail : "Summarization failed"
+                    );
+                }
+                summaryText.textContent = data;
+                loading.hidden = true;
+                result.hidden = false;
+                copyButton.disabled = false;
+                downloadButton.disabled = false;
+            } catch (error) {
+                loading.hidden = true;
+                emptyState.hidden = false;
+                emptyState.querySelector("h3").textContent = "Could not create a summary";
+                emptyState.querySelector("p").textContent = error.message;
+            } finally {
+                button.disabled = false;
+                buttonText.textContent = "Summarize text";
+            }
+        });
+
+        copyButton.addEventListener("click", async () => {
+            await navigator.clipboard.writeText(summaryText.textContent);
+            showToast("Summary copied");
+        });
+
+        downloadButton.addEventListener("click", () => {
+            const url = URL.createObjectURL(new Blob([summaryText.textContent], {type: "text/plain"}));
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "briefly-summary.txt";
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast("Summary downloaded");
+        });
+    </script>
+</body>
+</html>
